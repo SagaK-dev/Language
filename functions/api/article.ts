@@ -18,7 +18,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return json({ error: status === 413 ? 'Request body is too large.' : 'Invalid JSON body.' }, status);
   }
 
-  if (typeof body.url !== 'string' || body.url.length > 2_048) {
+  if (!body || typeof body !== 'object' || typeof body.url !== 'string' || body.url.length > 2_048) {
     return json({ error: 'A valid article URL is required.' }, 400);
   }
 
@@ -124,10 +124,10 @@ export function isBlockedHostname(hostname: string): boolean {
   ) return true;
 
   if (lower.includes(':')) {
-    if (lower === '::' || lower === '::1') return true;
-    if (/^(fc|fd)/i.test(lower) || /^fe[89ab]/i.test(lower)) return true;
-    const mapped = lower.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i);
-    return mapped ? isBlockedIpv4(mapped[1]) : false;
+    // URL.hostname canonicalizes IPv4-mapped IPv6 into hex (e.g. ::ffff:7f00:1).
+    // Only permit literal addresses in the global-unicast allocation, not mapped,
+    // loopback, link-local, ULA, multicast or unspecified addresses.
+    return !/^[23][0-9a-f]{3}:/i.test(lower);
   }
 
   if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(lower)) return isBlockedIpv4(lower);

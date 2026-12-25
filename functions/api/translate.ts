@@ -42,7 +42,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return json({ error: status === 413 ? 'Request body is too large.' : 'Invalid JSON body.' }, status);
   }
 
-  if (!Array.isArray(body.sentences) || !body.sentences.every((value) => typeof value === 'string')) {
+  if (!body || typeof body !== 'object' || !Array.isArray(body.sentences) || !body.sentences.every((value) => typeof value === 'string')) {
     return json({ error: 'sentences must be an array of strings.' }, 400);
   }
 
@@ -120,12 +120,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return json({ error: 'Translation provider returned an error.' }, 502);
   }
 
-  const data = await upstream.json<{
+  let data: {
     choices?: Array<{
       finish_reason?: string;
       message?: { content?: string | null; refusal?: string | null };
     }>;
-  }>();
+  };
+  try {
+    data = await upstream.json<typeof data>();
+    if (!data || typeof data !== 'object') throw new Error('shape mismatch');
+  } catch {
+    return json({ error: 'Translation provider returned malformed JSON.' }, 502);
+  }
   const choice = data.choices?.[0];
   if (choice?.message?.refusal) {
     return json({ error: 'Translation provider refused this request.' }, 422);
